@@ -1,0 +1,1 @@
+"""Cerberus FastAPI application package."""

@@ -1,0 +1,15 @@
+{
+  "name": "Cerberus - Isolate Host",
+  "nodes": [
+    {
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "parameters": {
+        "path": "cerberus/isolate-host",
+        "httpMethod": "POST"
+      }
+    }
+  ],
+  "connections": {},
+  "active": false
+}

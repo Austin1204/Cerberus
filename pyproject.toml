@@ -1,0 +1,10 @@
+[project]
+name = "cerberus"
+version = "0.1.0"
+description = "Cerberus: Closed-Loop Multi-Agent Framework for Autonomous Security Operations"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["tests"]
+addopts = "-v"

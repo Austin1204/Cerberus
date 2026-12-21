@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "2026-10-28T10:15:00Z",
+    "source": "linux-auth-gateway",
+    "event_type": "auth_failure",
+    "severity": "high",
+    "payload": {
+      "src_ip": "185.220.101.45",
+      "username": "admin",
+      "host": "srv-auth-01",
+      "failed_attempts": 14
+    }
+  }
+]

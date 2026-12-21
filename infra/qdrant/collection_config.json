@@ -1,0 +1,13 @@
+{
+  "collection_name": "cerberus_knowledge",
+  "vectors": {
+    "size": 384,
+    "distance": "Cosine"
+  },
+  "payload_schema": {
+    "source": "keyword",
+    "provenance": "keyword",
+    "reliability": "float",
+    "retrieved_at": "datetime"
+  }
+}

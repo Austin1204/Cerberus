@@ -1,0 +1,12 @@
+[
+  {
+    "title": "MITRE ATT&CK T1110 - Brute Force",
+    "source": "MITRE ATT&CK",
+    "provenance": {
+      "url": "https://attack.mitre.org/techniques/T1110/",
+      "verified": true
+    },
+    "reliability": 0.98,
+    "content": "Adversaries may use brute force techniques to gain access to accounts when passwords are unknown or password hashes are obtained."
+  }
+]
