@@ -1,17 +1,65 @@
-"""Authentication routes: login, logout, current user."""
+"""Authentication routes: login, current user, and failed-attempt audit logging (FR 1.7)."""
 
-from fastapi import APIRouter
+from __future__ import annotations
 
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.core.security import create_access_token, verify_password
+from app.db.audit import append_audit_entry
+from app.db.models import User
+from app.db.session import get_db
+
+logger = logging.getLogger("cerberus.auth")
 router = APIRouter()
 
 
-@router.post("/login")
-def login():
-    """Verify credentials against salted hashes and return JWT."""
-    return {"status": "stub", "endpoint": "auth.login"}
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    username: str
+    role: str
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    """Verify credentials against salted Argon2 hashes and issue a signed JWT."""
+    user = db.execute(
+        select(User).where(User.username == payload.username)
+    ).scalar_one_or_none()
+
+    if user is None or not verify_password(payload.password, user.password_hash):
+        logger.warning("Failed login attempt for username=%s", payload.username)
+        append_audit_entry(db, actor=payload.username or "anonymous", action="auth.login_failed")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+        )
+
+    token = create_access_token(subject=user.username, role=user.role)
+    append_audit_entry(db, actor=user.username, action="auth.login_success")
+    return TokenResponse(
+        access_token=token,
+        username=user.username,
+        role=user.role,
+    )
 
 
 @router.get("/me")
-def me():
+def me(current_user: User = Depends(get_current_user)) -> dict:
     """Return authenticated user profile and role."""
-    return {"status": "stub", "endpoint": "auth.me"}
+    return {
+        "user_id": current_user.user_id,
+        "username": current_user.username,
+        "role": current_user.role,
+    }
