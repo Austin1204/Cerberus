@@ -25,6 +25,11 @@ def run_investigation_agent(state: CerberusState) -> CerberusState:
             incident_key,
             host=findings.get("host"),
             ip=findings.get("src_ip"),
+            username=findings.get("username"),
+            process=findings.get("process"),
+            file_path=findings.get("file_path"),
+            file_hash=findings.get("file_hash"),
+            domain=findings.get("domain"),
             technique_ids=tech_ids,
             cve_ids=cve_ids,
         )

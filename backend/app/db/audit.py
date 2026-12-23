@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from datetime import datetime, timezone
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditEntry
@@ -58,27 +59,37 @@ def append_audit_entry(
     actor: str,
     action: str,
     timestamp: datetime | None = None,
+    *,
+    max_retries: int = 3,
 ) -> AuditEntry:
-    """Append a new hash-chained AuditEntry to the database."""
-    last_entry = db.execute(
-        select(AuditEntry).order_by(AuditEntry.entry_id.desc()).limit(1)
-    ).scalar_one_or_none()
+    """Append a new hash-chained AuditEntry to the database, retrying on concurrent chain races."""
+    for attempt in range(1, max_retries + 1):
+        stmt = select(AuditEntry).order_by(AuditEntry.entry_id.desc()).limit(1)
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        last_entry = db.execute(stmt).scalar_one_or_none()
 
-    prev_hash = last_entry.hash if last_entry is not None else GENESIS_HASH
-    ts = timestamp or datetime.now(timezone.utc)
-    entry_hash = compute_entry_hash(actor, action, ts, prev_hash)
+        prev_hash = last_entry.hash if last_entry is not None else GENESIS_HASH
+        ts = timestamp or datetime.now(timezone.utc)
+        entry_hash = compute_entry_hash(actor, action, ts, prev_hash)
 
-    entry = AuditEntry(
-        actor=actor,
-        action=action,
-        timestamp=ts,
-        prev_hash=prev_hash,
-        hash=entry_hash,
-    )
-    db.add(entry)
-    db.commit()
-    db.refresh(entry)
-    return entry
+        entry = AuditEntry(
+            actor=actor,
+            action=action,
+            timestamp=ts,
+            prev_hash=prev_hash,
+            hash=entry_hash,
+        )
+        db.add(entry)
+        try:
+            db.commit()
+            db.refresh(entry)
+            return entry
+        except IntegrityError:
+            db.rollback()
+            if attempt == max_retries:
+                raise
+    raise RuntimeError("Failed to append audit entry")
 
 
 def verify_audit_chain(entries: Sequence[AuditEntry]) -> tuple[bool, int | None]:

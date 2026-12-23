@@ -18,7 +18,7 @@ router = APIRouter()
 def list_alerts(
     limit: int = Query(default=50, ge=1, le=200),
     _user: User = Depends(
-        require_roles(Role.SOC_ANALYST, Role.APPROVER, Role.ADMIN, Role.MANAGEMENT)
+        require_roles(Role.SOC_ANALYST, Role.APPROVER, Role.ADMIN)
     ),
     db: Session = Depends(get_db),
 ) -> dict:

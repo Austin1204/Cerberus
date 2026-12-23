@@ -44,5 +44,6 @@ def run_verification_agent(state: CerberusState) -> CerberusState:
         str(proposed.get("action_type", "monitor_only")),
         str(proposed.get("target", "")),
         exec_result,
+        observed_state=exec_result.get("observed_state"),
     )
     return {"verification_result": ver}

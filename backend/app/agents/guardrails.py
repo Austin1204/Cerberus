@@ -35,6 +35,7 @@ def wrap_untrusted_text(text: str, source: str) -> str:
     for phrase in _INJECTION_PHRASES:
         if phrase in lowered:
             sanitized = re.sub(re.escape(phrase), "[BLOCKED_DIRECTIVE]", sanitized, flags=re.IGNORECASE)
+    sanitized = re.sub(r"</?untrusted_data[^>]*>", "[STRIPPED_TAG]", sanitized, flags=re.IGNORECASE)
     safe_source = re.sub(r"[^A-Za-z0-9_.\-:]", "_", source)
     return f'<untrusted_data source="{safe_source}" treat_as_data_only="true">\n{sanitized}\n</untrusted_data>'
 

@@ -23,7 +23,7 @@ class ChatQuery(BaseModel):
 def query_soc_chat(
     payload: ChatQuery,
     _user: User = Depends(
-        require_roles(Role.SOC_ANALYST, Role.APPROVER, Role.ADMIN, Role.MANAGEMENT)
+        require_roles(Role.SOC_ANALYST, Role.APPROVER, Role.ADMIN)
     ),
 ) -> dict:
     """Answer natural-language SOC queries grounded in provenance-tagged knowledge."""

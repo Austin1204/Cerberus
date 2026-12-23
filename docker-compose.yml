@@ -58,6 +58,8 @@ services:
     container_name: cerberus-backend
     env_file:
       - .env
+    volumes:
+      - ./data:/data
     ports:
       - "8000:8000"
     depends_on:
@@ -75,6 +77,8 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: cerberus-frontend
+    environment:
+      - VITE_API_TARGET=http://backend:8000
     ports:
       - "5173:5173"
     depends_on:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -32,9 +34,15 @@ def test_closed_loop_pipeline_end_to_end() -> None:
     assert pending_state["risk_assessment"]["policy_decision"] == "require_approval"
     assert pending_state["execution_result"]["status"] == "awaiting_approval"
 
-    # With explicit approval, n8n workflow executes and VerificationAgent confirms
-    approved_state = run_closed_loop(event, asset_criticality=0.8, approval_granted=True)
-    assert approved_state["execution_result"]["status"].startswith("executed")
+    # With explicit approval + confirmed n8n observed_state, execution is verified
+    mocked_n8n = {
+        "status": "executed",
+        "mode": "n8n_webhook",
+        "observed_state": {"blocked": True},
+    }
+    with patch("app.agents.verification_agent.dispatch_n8n_workflow", return_value=mocked_n8n):
+        approved_state = run_closed_loop(event, asset_criticality=0.8, approval_granted=True)
+    assert approved_state["execution_result"]["status"] == "executed"
     assert approved_state["verification_result"]["outcome"] == "verified"
 
 
@@ -100,12 +108,25 @@ def test_closed_loop_via_api_gateway() -> None:
         action_id = inv_resp.json()["action_id"]
         assert inv_resp.json()["policy_decision"] == "require_approval"
 
-        approve_resp = client.post(
+        mocked_n8n = {
+            "status": "executed",
+            "mode": "n8n_webhook",
+            "observed_state": {"blocked": True},
+        }
+        with patch("app.api.routes.actions.dispatch_n8n_workflow", return_value=mocked_n8n) as mock_dispatch:
+            approve_resp = client.post(
+                f"/api/v1/actions/{action_id}/approve",
+                headers={"Authorization": f"Bearer {lead_token}"},
+            )
+            assert approve_resp.status_code == 200
+            assert approve_resp.json()["verification"]["outcome"] == "verified"
+            assert mock_dispatch.call_args.args[1] == bad_ip
+
+        dup_resp = client.post(
             f"/api/v1/actions/{action_id}/approve",
             headers={"Authorization": f"Bearer {lead_token}"},
         )
-        assert approve_resp.status_code == 200
-        assert approve_resp.json()["verification"]["outcome"] == "verified"
+        assert dup_resp.status_code == 409
 
         summary = client.get(
             "/api/v1/analytics/summary",

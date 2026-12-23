@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from typing import Any
+from uuid import uuid4
 
 import jwt
 from argon2 import PasswordHasher
@@ -47,6 +48,7 @@ def create_access_token(
     payload = {
         "sub": subject,
         "role": str(role),
+        "jti": uuid4().hex,
         "iat": now,
         "exp": now + timedelta(minutes=ttl),
     }

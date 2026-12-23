@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_roles
 from app.core.security import Role, hash_password
 from app.db.audit import append_audit_entry, verify_audit_log
-from app.db.models import AuditEntry, User
+from app.db.models import Asset, AuditEntry, PolicyRule, User, Vulnerability
 from app.db.session import get_db
 
 router = APIRouter()
@@ -107,4 +107,105 @@ def verify_audit_chain_endpoint(
     return {
         "valid": valid,
         "broken_at_entry_id": broken_entry_id,
+    }
+
+
+class AssetRequest(BaseModel):
+    name: str
+    type: str
+    criticality: float = 0.5
+
+
+class PolicyRuleRequest(BaseModel):
+    action_type: str
+    max_auto_risk: float = 0.35
+    deny_above: float = 0.95
+    enabled: bool = True
+
+
+@router.get("/assets")
+def list_assets(
+    _admin: User = Depends(require_roles(Role.ADMIN, Role.SOC_ANALYST)),
+    db: Session = Depends(get_db),
+) -> dict:
+    assets = db.execute(select(Asset).order_by(Asset.asset_id.asc())).scalars().all()
+    return {
+        "items": [
+            {"asset_id": a.asset_id, "name": a.name, "type": a.type, "criticality": a.criticality}
+            for a in assets
+        ],
+        "count": len(assets),
+    }
+
+
+@router.post("/assets", status_code=status.HTTP_201_CREATED)
+def upsert_asset(
+    payload: AssetRequest,
+    admin_user: User = Depends(require_roles(Role.ADMIN)),
+    db: Session = Depends(get_db),
+) -> dict:
+    asset = db.execute(select(Asset).where(Asset.name == payload.name)).scalar_one_or_none()
+    if asset is None:
+        asset = Asset(name=payload.name, type=payload.type, criticality=payload.criticality)
+        db.add(asset)
+    else:
+        asset.type = payload.type
+        asset.criticality = payload.criticality
+    db.commit()
+    db.refresh(asset)
+    append_audit_entry(db, actor=admin_user.username, action=f"admin.asset_upsert:{asset.name}")
+    return {"asset_id": asset.asset_id, "name": asset.name, "type": asset.type, "criticality": asset.criticality}
+
+
+@router.get("/policies")
+def list_policies(
+    _admin: User = Depends(require_roles(Role.ADMIN)),
+    db: Session = Depends(get_db),
+) -> dict:
+    policies = db.execute(select(PolicyRule).order_by(PolicyRule.policy_id.asc())).scalars().all()
+    return {
+        "items": [
+            {
+                "policy_id": p.policy_id,
+                "action_type": p.action_type,
+                "max_auto_risk": p.max_auto_risk,
+                "deny_above": p.deny_above,
+                "enabled": p.enabled,
+            }
+            for p in policies
+        ],
+        "count": len(policies),
+    }
+
+
+@router.post("/policies", status_code=status.HTTP_201_CREATED)
+def upsert_policy(
+    payload: PolicyRuleRequest,
+    admin_user: User = Depends(require_roles(Role.ADMIN)),
+    db: Session = Depends(get_db),
+) -> dict:
+    policy = db.execute(
+        select(PolicyRule).where(PolicyRule.action_type == payload.action_type)
+    ).scalar_one_or_none()
+    if policy is None:
+        policy = PolicyRule(
+            action_type=payload.action_type,
+            max_auto_risk=payload.max_auto_risk,
+            deny_above=payload.deny_above,
+            enabled=payload.enabled,
+        )
+        db.add(policy)
+    else:
+        policy.max_auto_risk = payload.max_auto_risk
+        policy.deny_above = payload.deny_above
+        policy.enabled = payload.enabled
+    db.commit()
+    db.refresh(policy)
+    append_audit_entry(db, actor=admin_user.username, action=f"admin.policy_upsert:{policy.action_type}")
+    return {
+        "policy_id": policy.policy_id,
+        "action_type": policy.action_type,
+        "max_auto_risk": policy.max_auto_risk,
+        "deny_above": policy.deny_above,
+        "enabled": policy.enabled,
     }

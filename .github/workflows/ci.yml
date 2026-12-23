@@ -1,0 +1,25 @@
+name: Cerberus CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+          pip install --no-cache-dir -r requirements.txt
+      - name: Run pytest suite
+        env:
+          PYTHONPATH: backend
+          DATABASE_URL: sqlite:///:memory:
+        run: pytest tests/unit tests/integration tests/security_drills -v

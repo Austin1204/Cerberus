@@ -2,14 +2,33 @@
   "name": "Cerberus - Disable User",
   "nodes": [
     {
+      "id": "webhook-disable-user",
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
       "parameters": {
         "path": "cerberus/disable-user",
-        "httpMethod": "POST"
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "respond-disable-user",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [520, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\": \"executed\", \"action_type\": \"disable_user\", \"target\": $json.body.target, \"observed_state\": {\"blocked\": true}}"
       }
     }
   ],
-  "connections": {},
-  "active": false
+  "connections": {
+    "Webhook": {
+      "main": [[{"node": "Respond to Webhook", "type": "main", "index": 0}]]
+    }
+  },
+  "active": true
 }

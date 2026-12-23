@@ -13,23 +13,28 @@ def verify_action_outcome(
 ) -> dict[str, Any]:
     """Compare expected vs observed state; unverifiable actions are treated as failed."""
     exec_status = str(execution_result.get("status", ""))
-    if not exec_status.startswith("executed"):
+    if exec_status != "executed":
         return {
             "outcome": "failed",
             "details": {"reason": f"Execution did not succeed: {exec_status}", "target": target},
             "feedback": {"adjust_risk_weight": 0.05},
         }
 
-    if observed_state is None:
+    if action_type == "monitor_only":
         return {
             "outcome": "verified",
-            "details": {
-                "action_type": action_type,
-                "target": target,
-                "mode": execution_result.get("mode", "unknown"),
-                "confirmed": True,
-            },
+            "details": {"action_type": action_type, "target": target, "confirmed": True},
             "feedback": {"adjust_risk_weight": 0.0, "remediation_confirmed": True},
+        }
+
+    if observed_state is None:
+        return {
+            "outcome": "failed",
+            "details": {
+                "reason": "Missing observed post-action state; unverifiable actions are treated as failed",
+                "target": target,
+            },
+            "feedback": {"adjust_risk_weight": 0.1},
         }
 
     expected_blocked = action_type in {"block_ip", "isolate_host", "disable_user"}

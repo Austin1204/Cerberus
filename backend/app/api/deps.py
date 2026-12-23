@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import Role, decode_access_token
-from app.db.models import User
+from app.db.models import RevokedToken, User
 from app.db.session import get_db
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -38,6 +38,15 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid authentication token",
         ) from exc
+
+    jti = payload.get("jti")
+    if jti:
+        revoked = db.execute(select(RevokedToken).where(RevokedToken.jti == jti)).scalar_one_or_none()
+        if revoked is not None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has been revoked",
+            )
 
     username = payload.get("sub")
     if not username:

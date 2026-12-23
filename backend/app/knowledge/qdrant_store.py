@@ -271,11 +271,20 @@ class QdrantKnowledgeStore:
         candidates: list[tuple[float, dict[str, Any]]] = []
         if self._client is not None:
             self._ensure_collection()
-            hits = self._client.search(
-                collection_name=self._collection,
-                query_vector=query_vec,
-                limit=max(top_k * 3, 10),
-            )
+            search_limit = max(top_k * 3, 10)
+            if hasattr(self._client, "query_points"):
+                response = self._client.query_points(
+                    collection_name=self._collection,
+                    query=query_vec,
+                    limit=search_limit,
+                )
+                hits = response.points
+            else:
+                hits = self._client.search(
+                    collection_name=self._collection,
+                    query_vector=query_vec,
+                    limit=search_limit,
+                )
             for hit in hits:
                 candidates.append((float(hit.score), dict(hit.payload or {})))
         else:

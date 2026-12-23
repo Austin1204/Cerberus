@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS response_actions (
     action_id SERIAL PRIMARY KEY,
     incident_id INTEGER NOT NULL REFERENCES incidents(incident_id) ON DELETE CASCADE,
     action_type VARCHAR(64) NOT NULL,
+    target VARCHAR(128) NOT NULL DEFAULT '',
+    parameters JSONB NOT NULL DEFAULT '{}'::jsonb,
     status VARCHAR(32) NOT NULL DEFAULT 'proposed',
     policy_decision VARCHAR(32) NOT NULL DEFAULT 'require_approval'
 );
@@ -98,4 +100,18 @@ CREATE TABLE IF NOT EXISTS audit_entries (
     timestamp TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     prev_hash VARCHAR(64) NOT NULL,
     hash VARCHAR(64) NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS policy_rules (
+    policy_id SERIAL PRIMARY KEY,
+    action_type VARCHAR(64) NOT NULL UNIQUE,
+    max_auto_risk DOUBLE PRECISION NOT NULL DEFAULT 0.35,
+    deny_above DOUBLE PRECISION NOT NULL DEFAULT 0.95,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS revoked_tokens (
+    id SERIAL PRIMARY KEY,
+    jti VARCHAR(64) NOT NULL UNIQUE,
+    revoked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

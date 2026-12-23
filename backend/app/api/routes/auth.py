@@ -5,18 +5,20 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from app.core.security import create_access_token, verify_password
+from app.core.security import create_access_token, decode_access_token, verify_password
 from app.db.audit import append_audit_entry
-from app.db.models import User
+from app.db.models import RevokedToken, User
 from app.db.session import get_db
 
 logger = logging.getLogger("cerberus.auth")
 router = APIRouter()
+_bearer = HTTPBearer(auto_error=False)
 
 
 class LoginRequest(BaseModel):
@@ -53,6 +55,25 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         username=user.username,
         role=user.role,
     )
+
+
+@router.post("/logout")
+def logout(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Revoke the current JWT by recording its JTI."""
+    if credentials is not None:
+        payload = decode_access_token(credentials.credentials)
+        jti = payload.get("jti")
+        if jti:
+            existing = db.execute(select(RevokedToken).where(RevokedToken.jti == jti)).scalar_one_or_none()
+            if existing is None:
+                db.add(RevokedToken(jti=str(jti)))
+                db.commit()
+    append_audit_entry(db, actor=current_user.username, action="auth.logout")
+    return {"status": "logged_out"}
 
 
 @router.get("/me")

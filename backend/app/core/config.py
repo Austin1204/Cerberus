@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     llm_base_url: str = "https://openrouter.ai/api/v1"
     llm_api_key: str = ""
-    primary_model: str = "anthropic/claude-haiku-5.5"
+    primary_model: str = "openrouter/free"
     fallback_model: str = "meta-llama/llama-3.3-70b-instruct:free"
     llm_max_tokens: int = 95000
 

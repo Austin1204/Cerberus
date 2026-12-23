@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -82,16 +83,38 @@ def _store_with_retry(
     raise RuntimeError(f"Failed to persist event after {max_retries} attempts: {last_exc}")
 
 
+def _is_duplicate_open_alert(
+    db: Session,
+    source: str,
+    method: str,
+    window_seconds: int = 300,
+) -> bool:
+    cutoff = datetime.now(timezone.utc) - timedelta(seconds=window_seconds)
+    existing = db.execute(
+        select(Alert.alert_id)
+        .where(
+            Alert.source == source,
+            Alert.method == method,
+            Alert.status == "open",
+            Alert.timestamp >= cutoff,
+        )
+        .limit(1)
+    ).scalar_one_or_none()
+    return existing is not None
+
+
 def ingest_event_batch(
     db: Session,
     records: list[Any],
     *,
     quarantine_path: Path | None = None,
     max_retries: int = 3,
+    dedup_window_seconds: int = 300,
 ) -> dict[str, Any]:
     """Normalize, store, and run hybrid detection on a batch of telemetry records."""
     event_ids: list[int] = []
     alert_ids: list[int] = []
+    deduplicated_count = 0
     quarantined: list[dict[str, Any]] = []
 
     for raw in records:
@@ -119,6 +142,11 @@ def ingest_event_batch(
 
         detection = detect_threat(normalized)
         if detection["alert_triggered"]:
+            if dedup_window_seconds > 0 and _is_duplicate_open_alert(
+                db, stored_event.source, detection["method"], window_seconds=dedup_window_seconds
+            ):
+                deduplicated_count += 1
+                continue
             alert_row = Alert(
                 event_id=stored_event.event_id,
                 timestamp=stored_event.timestamp,
@@ -136,6 +164,7 @@ def ingest_event_batch(
         "ingested_count": len(event_ids),
         "quarantined_count": len(quarantined),
         "alerts_created": len(alert_ids),
+        "deduplicated_count": deduplicated_count,
         "event_ids": event_ids,
         "alert_ids": alert_ids,
         "quarantined": quarantined,

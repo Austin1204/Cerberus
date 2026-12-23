@@ -10,8 +10,8 @@ from app.knowledge.qdrant_store import QdrantKnowledgeStore, build_knowledge_doc
 
 @lru_cache
 def _get_seeded_store() -> QdrantKnowledgeStore:
-    store = QdrantKnowledgeStore(use_remote=True, allow_model_load=False)
-    docs = build_knowledge_documents(limit_per_source=40)
+    store = QdrantKnowledgeStore(use_remote=True, allow_model_load=True)
+    docs = build_knowledge_documents(limit_per_source=100)
     store.upsert_documents(docs)
     return store
 

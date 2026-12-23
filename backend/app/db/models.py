@@ -104,6 +104,8 @@ class ResponseAction(Base):
     action_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.incident_id", ondelete="CASCADE"), nullable=False)
     action_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    target: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    parameters: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="proposed")
     policy_decision: Mapped[str] = mapped_column(String(32), nullable=False, default="require_approval")
 
@@ -136,3 +138,21 @@ class AuditEntry(Base):
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+
+
+class PolicyRule(Base):
+    __tablename__ = "policy_rules"
+
+    policy_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    action_type: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    max_auto_risk: Mapped[float] = mapped_column(Float, nullable=False, default=0.35)
+    deny_above: Mapped[float] = mapped_column(Float, nullable=False, default=0.95)
+    enabled: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+
+class RevokedToken(Base):
+    __tablename__ = "revoked_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    jti: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

@@ -196,11 +196,16 @@ class Neo4jKnowledgeStore:
         *,
         host: str | None = None,
         ip: str | None = None,
+        username: str | None = None,
+        process: str | None = None,
+        file_path: str | None = None,
+        file_hash: str | None = None,
+        domain: str | None = None,
         technique_ids: list[str] | None = None,
         cve_ids: list[str] | None = None,
         defense_ids: list[str] | None = None,
     ) -> None:
-        """Link Incident, Host, IP, Technique, CVE, and Defense nodes."""
+        """Link Incident, Host, IP, User, Process, File, Hash, Domain, Technique, CVE, and Defense nodes."""
         self._nodes[incident_id] = {"label": "Incident", "id": incident_id}
         if host:
             self._nodes[host] = {"label": "Host", "id": host}
@@ -210,6 +215,21 @@ class Neo4jKnowledgeStore:
             self._add_local_edge(ip, "TARGETS_INCIDENT", incident_id)
             if host:
                 self._add_local_edge(ip, "CONNECTS_TO", host)
+        if username:
+            self._nodes[username] = {"label": "User", "id": username}
+            self._add_local_edge(incident_id, "INVOLVES_USER", username)
+        if process:
+            self._nodes[process] = {"label": "Process", "id": process}
+            self._add_local_edge(incident_id, "SPAWNED_PROCESS", process)
+        if file_path:
+            self._nodes[file_path] = {"label": "File", "id": file_path}
+            self._add_local_edge(incident_id, "TOUCHED_FILE", file_path)
+        if file_hash:
+            self._nodes[file_hash] = {"label": "Hash", "id": file_hash}
+            self._add_local_edge(incident_id, "OBSERVED_HASH", file_hash)
+        if domain:
+            self._nodes[domain] = {"label": "Domain", "id": domain}
+            self._add_local_edge(incident_id, "CONTACTED_DOMAIN", domain)
         for tid in technique_ids or []:
             self._add_local_edge(incident_id, "USES_TECHNIQUE", tid)
         for cid in cve_ids or []:
